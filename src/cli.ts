@@ -5,6 +5,7 @@ import { Device } from './entities/Device';
 import { BorrowRequest } from './entities/BorrowRequest';
 import { AppError } from './domain/errors';
 import { parseLoanDays } from './domain/loan-days';
+import { deriveBorrowRequestStatus } from './domain/borrow-request-status';
 import {
   createDevice,
   getDevice,
@@ -12,8 +13,10 @@ import {
 } from './use-cases/device';
 import {
   approveBorrowRequest,
+  cancelBorrowRequest,
   lendBorrowRequest,
   listMyBorrowRequests,
+  listOverdueBorrowRequests,
   rejectBorrowRequest,
   returnBorrowRequest,
   submitBorrowRequest,
@@ -87,19 +90,35 @@ function todayAsOf(): string {
   return `${year}-${month}-${day}`;
 }
 
-function formatBorrowRequest(request: BorrowRequest): string {
+function formatBorrowRequest(
+  request: BorrowRequest,
+  asOf?: string,
+): string {
+  const status = asOf
+    ? deriveBorrowRequestStatus(request, asOf)
+    : request.status;
+
   return [
     `申请编号：R${String(request.id).padStart(3, '0')}`,
     `设备编号：${request.deviceId}`,
     `学生编号：${request.studentId}`,
     `借期：${request.loanDays} 天`,
-    `状态：${request.status}`,
+    `状态：${status}`,
     ...(request.borrowedAt
       ? [`借出日期：${request.borrowedAt}`]
       : []),
     ...(request.dueDate ? [`应还日期：${request.dueDate}`] : []),
     ...(request.rejectReason
       ? [`驳回原因：${request.rejectReason}`]
+      : []),
+    ...(request.cancelReason
+      ? [`取消原因：${request.cancelReason}`]
+      : []),
+    ...(request.cancelledBy
+      ? [`取消操作人：${request.cancelledBy}`]
+      : []),
+    ...(request.cancelledAt
+      ? [`取消时间：${request.cancelledAt.toISOString()}`]
       : []),
   ].join('\n');
 }
@@ -204,6 +223,21 @@ async function runCli(
       );
 
       stdoutLines.push(formatBorrowRequest(request));
+    } else if (command.group === 'borrow' && command.action === 'cancel') {
+      const requestId = requireOption(command.options, 'request');
+      const operatorId = requireOption(command.options, 'user-id');
+      const asOf = command.options.get('as-of') ?? todayAsOf();
+      const request = await cancelBorrowRequest(
+        repositories.borrowRequestRepository,
+        {
+          requestId,
+          reason: command.options.get('reason'),
+          operatorId,
+          asOf,
+        },
+      );
+
+      stdoutLines.push(formatBorrowRequest(request));
     } else if (command.group === 'borrow' && command.action === 'reject') {
       const requestId = requireOption(command.options, 'request');
       const request = await rejectBorrowRequest(
@@ -217,6 +251,23 @@ async function runCli(
       stdoutLines.push(formatBorrowRequest(request));
     } else if (
       command.group === 'borrow' &&
+      command.action === 'list-overdue'
+    ) {
+      const asOf = requireOption(command.options, 'as-of');
+      const requests = await listOverdueBorrowRequests(
+        repositories.borrowRequestRepository,
+        asOf,
+      );
+
+      if (requests.length === 0) {
+        stdoutLines.push('暂无逾期申请');
+      } else {
+        stdoutLines.push(
+          requests.map((request) => formatBorrowRequest(request, asOf)).join('\n\n'),
+        );
+      }
+    } else if (
+      command.group === 'borrow' &&
       command.action === 'list-mine'
     ) {
       const studentId = requireOption(command.options, 'user-id');
@@ -228,7 +279,9 @@ async function runCli(
       if (requests.length === 0) {
         stdoutLines.push('暂无申请记录');
       } else {
-        stdoutLines.push(requests.map(formatBorrowRequest).join('\n\n'));
+        stdoutLines.push(
+          requests.map((request) => formatBorrowRequest(request)).join('\n\n'),
+        );
       }
     } else {
       throw new AppError(

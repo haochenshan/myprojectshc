@@ -26,6 +26,15 @@ export class BorrowRequest {
   @Column('text', { nullable: true })
   rejectReason!: string | null;
 
+  @Column('text', { nullable: true })
+  cancelReason!: string | null;
+
+  @Column('datetime', { nullable: true })
+  cancelledAt!: Date | null;
+
+  @Column('varchar', { length: 50, nullable: true })
+  cancelledBy!: string | null;
+
   @CreateDateColumn({ type: 'datetime' })
   createdAt!: Date;
 

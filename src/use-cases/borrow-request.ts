@@ -10,6 +10,9 @@ import {
 import { parseRejectReason } from '../domain/reject-reason';
 import { findApprovalConflict } from '../domain/borrow-approval';
 import { addLoanDays, parseLoanDate } from '../domain/loan-date';
+import { findOverdueBorrowRequests } from '../domain/overdue-requests';
+import { parseCancelReason } from '../domain/cancel-reason';
+import { isCancellableBorrowRequest } from '../domain/borrow-cancellation';
 
 export type SubmitBorrowRequestInput = {
   studentId: string;
@@ -85,6 +88,18 @@ export async function listMyBorrowRequests(
   });
 }
 
+export async function listOverdueBorrowRequests(
+  borrowRequestRepository: Repository<BorrowRequest>,
+  asOfInput: string,
+): Promise<BorrowRequest[]> {
+  const asOf = parseLoanDate(asOfInput);
+  const requests = await borrowRequestRepository.find({
+    order: { id: 'ASC' },
+  });
+
+  return findOverdueBorrowRequests(requests, asOf);
+}
+
 export type ApproveBorrowRequestInput = {
   requestId: string;
   asOf: string;
@@ -148,6 +163,13 @@ export type ReturnBorrowRequestInput = {
   requestId: string;
 };
 
+export type CancelBorrowRequestInput = {
+  requestId: string;
+  reason: string | undefined;
+  operatorId: string;
+  asOf: string;
+};
+
 export type RejectBorrowRequestInput = {
   requestId: string;
   reason: string | undefined;
@@ -191,6 +213,34 @@ export async function returnBorrowRequest(
   }
 
   request.status = '已归还';
+  return borrowRequestRepository.save(request);
+}
+
+export async function cancelBorrowRequest(
+  borrowRequestRepository: Repository<BorrowRequest>,
+  input: CancelBorrowRequestInput,
+): Promise<BorrowRequest> {
+  const reason = parseCancelReason(input.reason);
+  const id = parseRequestId(input.requestId);
+  const request = await borrowRequestRepository.findOneBy({ id });
+
+  if (!request) {
+    throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  if (!isCancellableBorrowRequest(request)) {
+    const currentStatus = deriveBorrowRequestStatus(request, input.asOf);
+    throw new AppError(
+      'INVALID_STATE',
+      `当前状态为 ${currentStatus}，只有已通过（待借出）申请可以取消`,
+      1,
+    );
+  }
+
+  request.status = '已取消';
+  request.cancelReason = reason;
+  request.cancelledBy = input.operatorId;
+  request.cancelledAt = new Date();
   return borrowRequestRepository.save(request);
 }
 
