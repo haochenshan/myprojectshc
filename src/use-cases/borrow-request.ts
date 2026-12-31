@@ -8,6 +8,7 @@ import {
 } from '../domain/borrow-request-status';
 import { parseRejectReason } from '../domain/reject-reason';
 import { findApprovalConflict } from '../domain/borrow-approval';
+import { addLoanDays, parseLoanDate } from '../domain/loan-date';
 
 export type SubmitBorrowRequestInput = {
   studentId: string;
@@ -137,10 +138,33 @@ export async function approveBorrowRequest(
   return borrowRequestRepository.save(request);
 }
 
+export type LendBorrowRequestInput = {
+  requestId: string;
+  borrowedAt: string;
+};
+
 export type RejectBorrowRequestInput = {
   requestId: string;
   reason: string | undefined;
 };
+
+export async function lendBorrowRequest(
+  borrowRequestRepository: Repository<BorrowRequest>,
+  input: LendBorrowRequestInput,
+): Promise<BorrowRequest> {
+  const borrowedAt = parseLoanDate(input.borrowedAt);
+  const id = parseRequestId(input.requestId);
+  const request = await borrowRequestRepository.findOneBy({ id });
+
+  if (!request) {
+    throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  request.status = '已借出';
+  request.borrowedAt = borrowedAt;
+  request.dueDate = addLoanDays(borrowedAt, request.loanDays);
+  return borrowRequestRepository.save(request);
+}
 
 export async function rejectBorrowRequest(
   borrowRequestRepository: Repository<BorrowRequest>,

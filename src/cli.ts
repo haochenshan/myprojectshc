@@ -12,6 +12,7 @@ import {
 } from './use-cases/device';
 import {
   approveBorrowRequest,
+  lendBorrowRequest,
   listMyBorrowRequests,
   rejectBorrowRequest,
   submitBorrowRequest,
@@ -92,6 +93,10 @@ function formatBorrowRequest(request: BorrowRequest): string {
     `学生编号：${request.studentId}`,
     `借期：${request.loanDays} 天`,
     `状态：${request.status}`,
+    ...(request.borrowedAt
+      ? [`借出日期：${request.borrowedAt}`]
+      : []),
+    ...(request.dueDate ? [`应还日期：${request.dueDate}`] : []),
     ...(request.rejectReason
       ? [`驳回原因：${request.rejectReason}`]
       : []),
@@ -122,10 +127,12 @@ async function runCli(
       const assetCode =
         command.positional[0] ??
         requireOption(command.options, 'asset-code');
+      const asOf = command.options.get('as-of') ?? todayAsOf();
       const device = await getDevice(
         repositories.deviceRepository,
         repositories.borrowRequestRepository,
         assetCode,
+        asOf,
       );
 
       stdoutLines.push(
@@ -176,6 +183,15 @@ async function runCli(
       const request = await approveBorrowRequest(
         repositories.borrowRequestRepository,
         { requestId, asOf },
+      );
+
+      stdoutLines.push(formatBorrowRequest(request));
+    } else if (command.group === 'borrow' && command.action === 'lend') {
+      const requestId = requireOption(command.options, 'request');
+      const borrowedAt = requireOption(command.options, 'borrowed-at');
+      const request = await lendBorrowRequest(
+        repositories.borrowRequestRepository,
+        { requestId, borrowedAt },
       );
 
       stdoutLines.push(formatBorrowRequest(request));

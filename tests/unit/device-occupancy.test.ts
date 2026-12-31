@@ -12,4 +12,22 @@ describe('设备占用派生', () => {
       '占用中（待借出）',
     );
   });
+
+  it('未逾期已借出申请派生为借出中占用 @ac AC-3.1', () => {
+    expect(
+      deriveDeviceOccupancy(
+        [{ status: '已借出', dueDate: '2027-01-06' }],
+        '2026-12-31',
+      ),
+    ).toBe('占用中（借出中）');
+  });
+
+  it('已逾期申请派生为逾期占用 @ac AC-3.2', () => {
+    expect(
+      deriveDeviceOccupancy(
+        [{ status: '已借出', dueDate: '2026-12-27' }],
+        '2026-12-31',
+      ),
+    ).toBe('占用中（已逾期）');
+  });
 });

@@ -42,6 +42,7 @@ export async function getDevice(
   deviceRepository: Repository<Device>,
   borrowRequestRepository: Repository<BorrowRequest>,
   assetCode: string,
+  asOf?: string,
 ): Promise<DeviceView> {
   const device = await deviceRepository.findOneBy({ assetCode });
 
@@ -51,12 +52,12 @@ export async function getDevice(
 
   const requests = await borrowRequestRepository.find({
     where: { deviceId: assetCode },
-    select: { status: true },
+    select: { status: true, dueDate: true },
   });
 
   return {
     ...device,
-    occupancy: deriveDeviceOccupancy(requests),
+    occupancy: deriveDeviceOccupancy(requests, asOf),
   };
 }
 
