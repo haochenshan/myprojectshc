@@ -13,6 +13,7 @@ import {
 import {
   approveBorrowRequest,
   listMyBorrowRequests,
+  rejectBorrowRequest,
   submitBorrowRequest,
 } from './use-cases/borrow-request';
 
@@ -91,6 +92,9 @@ function formatBorrowRequest(request: BorrowRequest): string {
     `学生编号：${request.studentId}`,
     `借期：${request.loanDays} 天`,
     `状态：${request.status}`,
+    ...(request.rejectReason
+      ? [`驳回原因：${request.rejectReason}`]
+      : []),
   ].join('\n');
 }
 
@@ -171,6 +175,17 @@ async function runCli(
       const request = await approveBorrowRequest(
         repositories.borrowRequestRepository,
         { requestId },
+      );
+
+      stdoutLines.push(formatBorrowRequest(request));
+    } else if (command.group === 'borrow' && command.action === 'reject') {
+      const requestId = requireOption(command.options, 'request');
+      const request = await rejectBorrowRequest(
+        repositories.borrowRequestRepository,
+        {
+          requestId,
+          reason: command.options.get('reason'),
+        },
       );
 
       stdoutLines.push(formatBorrowRequest(request));

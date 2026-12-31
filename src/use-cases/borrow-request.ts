@@ -6,6 +6,7 @@ import {
   deriveBorrowRequestStatus,
   isUnfinishedBorrowRequest,
 } from '../domain/borrow-request-status';
+import { parseRejectReason } from '../domain/reject-reason';
 
 export type SubmitBorrowRequestInput = {
   studentId: string;
@@ -111,5 +112,27 @@ export async function approveBorrowRequest(
   }
 
   request.status = '已通过';
+  return borrowRequestRepository.save(request);
+}
+
+export type RejectBorrowRequestInput = {
+  requestId: string;
+  reason: string | undefined;
+};
+
+export async function rejectBorrowRequest(
+  borrowRequestRepository: Repository<BorrowRequest>,
+  input: RejectBorrowRequestInput,
+): Promise<BorrowRequest> {
+  const reason = parseRejectReason(input.reason);
+  const id = parseRequestId(input.requestId);
+  const request = await borrowRequestRepository.findOneBy({ id });
+
+  if (!request) {
+    throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  request.status = '已驳回';
+  request.rejectReason = reason;
   return borrowRequestRepository.save(request);
 }

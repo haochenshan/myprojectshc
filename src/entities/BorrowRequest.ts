@@ -23,6 +23,9 @@ export class BorrowRequest {
   @Column('varchar', { length: 20, default: '待审' })
   status!: string;
 
+  @Column('text', { nullable: true })
+  rejectReason!: string | null;
+
   @CreateDateColumn({ type: 'datetime' })
   createdAt!: Date;
 
