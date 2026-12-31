@@ -10,7 +10,7 @@
 3. `submitBorrowRequest(input)`：学生提交借用申请的业务入口；验收测试主要调用它。
 4. `listMyBorrowRequests(studentId)`：查询学生本人申请，用于 AC-1.1 的“我的申请”列表断言。
 5. `setDeviceAvailability(input)`：管理员标记设备 `available/unavailable` 的业务入口，用于 AC-6.1、AC-6.2。
-6. CLI 入口 `src/cli.ts`：后续至少补 1 条端到端冒烟测试；业务验收默认走上述用例入口。
+6. CLI 应用入口 `createCliApp({ database })` → `run(args)` → `close()`：2026-12-31 学生确认 AC-1.1 起直接走命令行入口，测试捕获 `exitCode`、`stdout`、`stderr`；`src/use-cases/**` 仍作为内部编排层，验收测试不直接 import。命令行验收用例同时承担端到端冒烟。
 
 ## 造数边界
 
@@ -20,11 +20,198 @@
 
 ## 红证据
 
-尚未开始。第一条测试为 `tests/borrow-request.test.ts` 中的 AC-1.1。
+### AC-1.1 提交申请成功 · 红
 
-## 绿证据
+命令：`pnpm exec vitest run tests/borrow-request.test.ts`
 
-尚未开始。
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/borrow-request.test.ts [ tests/borrow-request.test.ts ]
+Error: Cannot find module '../src/cli' imported from C:/Users/TR/Desktop/myprojectshc/tests/borrow-request.test.ts
+ ❯ tests/borrow-request.test.ts:2:1
+      1| import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+      2| import { createCliApp, type CliApp } from '../src/cli';
+       | ^
+      3|
+      4| describe('AC-1.1 提交申请成功', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  08:12:31
+   Duration  727ms (worker 99%, environment 1%)
+```
+<!-- ev AC-1.1 red 2026-12-31T08:12:44+08:00 -->
+
+### unit device-occupancy.test.ts · 红
+
+命令：`pnpm exec vitest run tests/unit/device-occupancy.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/unit/device-occupancy.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/device-occupancy.test.ts [ tests/unit/device-occupancy.test.ts ]
+Error: Cannot find module '../../src/domain/device-occupancy' imported from C:/Users/TR/Desktop/myprojectshc/tests/unit/device-occupancy.test.ts
+ ❯ tests/unit/device-occupancy.test.ts:2:1
+      1| import { describe, expect, it } from 'vitest';
+      2| import { deriveDeviceOccupancy } from '../../src/domain/device-occupan…
+       | ^
+      3|
+      4| describe('设备占用派生', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  08:13:47
+   Duration  325ms (worker 98%, environment 2%)
+```
+<!-- ev unit device-occupancy.test.ts red 2026-12-31T08:13:48+08:00 -->
+
+### unit device-occupancy.test.ts · 绿
+
+命令：`pnpm exec vitest run tests/unit/device-occupancy.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/device-occupancy.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:14:35
+   Duration  314ms (transform 53%, import 33%, worker 11%, tests 3%)
+```
+<!-- ev unit device-occupancy.test.ts green 2026-12-31T08:14:35+08:00 -->
+
+### AC-1.1 提交申请成功 · 实现中失败（TypeORM 1.1 语法兼容）
+
+命令：`pnpm exec vitest run tests/borrow-request.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (1 test | 1 failed) 325ms
+   ❯ AC-1.1 提交申请成功 (1)
+     × 学生提交7天申请后生成待审记录，且设备仍可借 @ac AC-1.1 323ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/borrow-request.test.ts > AC-1.1 提交申请成功 > 学生提交7天申请后生成待审记录，且设备仍可借 @ac AC-1.1
+TypeORMError: String-array "select" syntax has been removed. Use object syntax instead, e.g. select: { id: true, name: true }. See the v1 migration guide for details.
+ ❯ FindOptionsUtils.rejectStringArraySelect node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/find-options/FindOptionsUtils.ts:53:19
+ ❯ SelectQueryBuilder.setFindOptions node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/query-builder/SelectQueryBuilder.ts:106:26
+ ❯ EntityManager.find node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/entity-manager/EntityManager.ts:1239:14
+ ❯ Repository.find node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/repository/Repository.ts:633:29
+ ❯ getDevice src/use-cases/device.ts:48:50
+     46|   }
+     47|
+     48|   const requests = await borrowRequestRepository.find({
+       |                                                  ^
+     49|     where: { deviceId: assetCode },
+     50|     select: ['status'],
+ ❯ runCli src/cli.ts:106:22
+ ❯ tests/borrow-request.test.ts:49:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  08:14:41
+   Duration  6.34s (import 89%, tests 5%, transform 5%)
+```
+
+修复：将 `select: ['status']` 改为 TypeORM 1.1 支持的 `select: { status: true }`。
+
+### AC-1.1 提交申请成功 · 绿
+
+命令：`pnpm exec vitest run tests/borrow-request.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/borrow-request.test.ts (1 test) 54ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:14:58
+   Duration  1.45s (import 89%, transform 5%, tests 4%, worker 1%)
+```
+<!-- ev AC-1.1 green 2026-12-31T08:14:58+08:00 -->
+
+## 变异证据
+
+### 变异 · AC-1.1 待审申请被误判为占用
+
+- 改了什么：`src/domain/device-occupancy.ts` 的 `OCCUPYING_STATUSES` 临时加入 `'待审'`，把“待审不占用设备”故意改成“待审即占用”。
+- 预期：AC-1.1 中 `device show D001` 应出现“占用中”，导致“可借/未占用”断言失败。
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (1 test | 1 failed) 57ms
+   ❯ AC-1.1 提交申请成功 (1)
+     × 学生提交7天申请后生成待审记录，且设备仍可借 @ac AC-1.1 56ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/borrow-request.test.ts > AC-1.1 提交申请成功 > 学生提交7天申请后生成待审记录，且设备仍可借 @ac AC-1.1
+AssertionError: expected '设备编号：D001\n名称：示波器\n可用性：available\n占用状…' to contain '可借/未占用'
+
+- Expected
++ Received
+
+- 可借/未占用
++ 设备编号：D001
++ 名称：示波器
++ 可用性：available
++ 占用状态：占用中
++
+
+ ❯ tests/borrow-request.test.ts:52:25
+     50|     expect(show.exitCode).toBe(0);
+     51|     expect(show.stdout).toContain('available');
+     52|     expect(show.stdout).toContain('可借/未占用');
+       |                         ^
+     53|     expect(show.stdout).not.toContain('占用中（待借出）');
+     54|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  08:15:13
+   Duration  1.47s (import 89%, transform 5%, tests 5%, worker 1%)
+```
+<!-- ev AC-1.1 mutation 2026-12-31T08:15:13+08:00 -->
+
+- 已改回原规则；随后运行 `pnpm test`，2 个测试文件、2 个测试全部通过：
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/device-occupancy.test.ts (1 test) 3ms
+ ✓ tests/borrow-request.test.ts (1 test) 54ms
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  08:15:21
+   Duration  1.45s (import 91%, tests 5%, transform 3%, worker 2%)
+```
 
 ## 变异证据
 

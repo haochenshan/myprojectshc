@@ -1,0 +1,206 @@
+import { pathToFileURL } from 'node:url';
+import type { Repository } from 'typeorm';
+import { createDataSource } from './infra/data-source';
+import { Device } from './entities/Device';
+import { BorrowRequest } from './entities/BorrowRequest';
+import { AppError } from './domain/errors';
+import { createDevice, getDevice } from './use-cases/device';
+import {
+  listMyBorrowRequests,
+  submitBorrowRequest,
+} from './use-cases/borrow-request';
+
+export type CliResult = {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+};
+
+export type CliApp = {
+  run(args: string[]): Promise<CliResult>;
+  close(): Promise<void>;
+};
+
+type Repositories = {
+  deviceRepository: Repository<Device>;
+  borrowRequestRepository: Repository<BorrowRequest>;
+};
+
+type ParsedCommand = {
+  group: string;
+  action: string;
+  positional: string[];
+  options: Map<string, string>;
+};
+
+function parseCommand(argv: string[]): ParsedCommand {
+  const [group = '', action = '', ...rest] = argv;
+  const positional: string[] = [];
+  const options = new Map<string, string>();
+
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index];
+
+    if (token.startsWith('--')) {
+      const key = token.slice(2);
+      const value = rest[index + 1];
+
+      if (value === undefined || value.startsWith('--')) {
+        throw new AppError('VALIDATION_ERROR', `参数 --${key} 缺少值`, 2);
+      }
+
+      options.set(key, value);
+      index += 1;
+    } else {
+      positional.push(token);
+    }
+  }
+
+  return { group, action, positional, options };
+}
+
+function requireOption(options: Map<string, string>, key: string): string {
+  const value = options.get(key);
+
+  if (!value) {
+    throw new AppError('VALIDATION_ERROR', `缺少参数 --${key}`, 2);
+  }
+
+  return value;
+}
+
+function formatBorrowRequest(request: BorrowRequest): string {
+  return [
+    `申请编号：R${String(request.id).padStart(3, '0')}`,
+    `设备编号：${request.deviceId}`,
+    `学生编号：${request.studentId}`,
+    `借期：${request.loanDays} 天`,
+    `状态：${request.status}`,
+  ].join('\n');
+}
+
+async function runCli(
+  argv: string[],
+  repositories: Repositories,
+): Promise<CliResult> {
+  const stdoutLines: string[] = [];
+
+  try {
+    const command = parseCommand(argv);
+
+    if (command.group === 'device' && command.action === 'add') {
+      const assetCode = requireOption(command.options, 'asset-code');
+      const name = requireOption(command.options, 'name');
+      const device = await createDevice(repositories.deviceRepository, {
+        assetCode,
+        name,
+      });
+
+      stdoutLines.push(
+        `设备已创建：${device.assetCode}（${device.name}），可用性：${device.availability}`,
+      );
+    } else if (command.group === 'device' && command.action === 'show') {
+      const assetCode =
+        command.positional[0] ??
+        requireOption(command.options, 'asset-code');
+      const device = await getDevice(
+        repositories.deviceRepository,
+        repositories.borrowRequestRepository,
+        assetCode,
+      );
+
+      stdoutLines.push(
+        [
+          `设备编号：${device.assetCode}`,
+          `名称：${device.name}`,
+          `可用性：${device.availability}`,
+          `占用状态：${device.occupancy}`,
+        ].join('\n'),
+      );
+    } else if (command.group === 'borrow' && command.action === 'submit') {
+      const studentId = requireOption(command.options, 'user-id');
+      const deviceId = requireOption(command.options, 'device');
+      const loanDays = Number(requireOption(command.options, 'days'));
+      const request = await submitBorrowRequest(
+        repositories.borrowRequestRepository,
+        repositories.deviceRepository,
+        { studentId, deviceId, loanDays },
+      );
+
+      stdoutLines.push(formatBorrowRequest(request));
+    } else if (
+      command.group === 'borrow' &&
+      command.action === 'list-mine'
+    ) {
+      const studentId = requireOption(command.options, 'user-id');
+      const requests = await listMyBorrowRequests(
+        repositories.borrowRequestRepository,
+        studentId,
+      );
+
+      if (requests.length === 0) {
+        stdoutLines.push('暂无申请记录');
+      } else {
+        stdoutLines.push(requests.map(formatBorrowRequest).join('\n\n'));
+      }
+    } else {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        `未知命令：${argv.join(' ')}`,
+        2,
+      );
+    }
+
+    return {
+      exitCode: 0,
+      stdout: `${stdoutLines.join('\n')}\n`,
+      stderr: '',
+    };
+  } catch (error) {
+    if (error instanceof AppError) {
+      return {
+        exitCode: error.exitCode,
+        stdout: '',
+        stderr: `${error.code}: ${error.message}\n`,
+      };
+    }
+
+    throw error;
+  }
+}
+
+export async function createCliApp(
+  options: { database?: string } = {},
+): Promise<CliApp> {
+  const dataSource = createDataSource(options.database ?? ':memory:');
+  await dataSource.initialize();
+
+  const deviceRepository = dataSource.getRepository(Device);
+  const borrowRequestRepository = dataSource.getRepository(BorrowRequest);
+
+  return {
+    run: (args) =>
+      runCli(args, { deviceRepository, borrowRequestRepository }),
+    close: () => dataSource.destroy(),
+  };
+}
+
+const isMainModule =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMainModule) {
+  const app = await createCliApp();
+  const result = await app.run(process.argv.slice(2));
+
+  if (result.stdout) {
+    process.stdout.write(result.stdout);
+  }
+
+  if (result.stderr) {
+    process.stderr.write(result.stderr);
+  }
+
+  await app.close();
+  process.exitCode = result.exitCode;
+}
