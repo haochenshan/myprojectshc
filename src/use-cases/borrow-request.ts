@@ -4,6 +4,7 @@ import { Device } from '../entities/Device';
 import { AppError } from '../domain/errors';
 import {
   deriveBorrowRequestStatus,
+  isReturnableBorrowRequest,
   isUnfinishedBorrowRequest,
 } from '../domain/borrow-request-status';
 import { parseRejectReason } from '../domain/reject-reason';
@@ -143,6 +144,10 @@ export type LendBorrowRequestInput = {
   borrowedAt: string;
 };
 
+export type ReturnBorrowRequestInput = {
+  requestId: string;
+};
+
 export type RejectBorrowRequestInput = {
   requestId: string;
   reason: string | undefined;
@@ -163,6 +168,29 @@ export async function lendBorrowRequest(
   request.status = '已借出';
   request.borrowedAt = borrowedAt;
   request.dueDate = addLoanDays(borrowedAt, request.loanDays);
+  return borrowRequestRepository.save(request);
+}
+
+export async function returnBorrowRequest(
+  borrowRequestRepository: Repository<BorrowRequest>,
+  input: ReturnBorrowRequestInput,
+): Promise<BorrowRequest> {
+  const id = parseRequestId(input.requestId);
+  const request = await borrowRequestRepository.findOneBy({ id });
+
+  if (!request) {
+    throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  if (!isReturnableBorrowRequest(request)) {
+    throw new AppError(
+      'INVALID_STATE',
+      `当前状态为 ${request.status}，不能登记归还`,
+      1,
+    );
+  }
+
+  request.status = '已归还';
   return borrowRequestRepository.save(request);
 }
 

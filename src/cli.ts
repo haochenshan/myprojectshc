@@ -15,6 +15,7 @@ import {
   lendBorrowRequest,
   listMyBorrowRequests,
   rejectBorrowRequest,
+  returnBorrowRequest,
   submitBorrowRequest,
 } from './use-cases/borrow-request';
 
@@ -192,6 +193,14 @@ async function runCli(
       const request = await lendBorrowRequest(
         repositories.borrowRequestRepository,
         { requestId, borrowedAt },
+      );
+
+      stdoutLines.push(formatBorrowRequest(request));
+    } else if (command.group === 'borrow' && command.action === 'return') {
+      const requestId = requireOption(command.options, 'request');
+      const request = await returnBorrowRequest(
+        repositories.borrowRequestRepository,
+        { requestId },
       );
 
       stdoutLines.push(formatBorrowRequest(request));

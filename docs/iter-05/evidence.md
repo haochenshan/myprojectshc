@@ -3,7 +3,7 @@
 ### 本轮接缝
 
 - **验收层接缝**：走真实 CLI 入口 `borrow lend`、`borrow return`，通过 `device show` 观察设备占用，通过测试夹具读取申请状态、借出日和应还日；抓取退出码、stdout/stderr、日期与状态变化。漏测并发借出/归还、非法状态流转和权限矩阵，这些按闸门 A2 留到后续轮次。
-- **单元层接缝**：日期解析与“实际借出日 + 借期天数”的日期加法放在 `src/domain/loan-date.ts`，以 `YYYY-MM-DD` 字符串为输入输出，不依赖数据库；AC-3.1 实现前先补单元测试并看红。
+- **单元层接缝**：日期解析与“实际借出日 + 借期天数”的日期加法放在 `src/domain/loan-date.ts`，以 `YYYY-MM-DD` 字符串为输入输出，不依赖数据库；设备占用后缀由 `src/domain/device-occupancy.ts` 派生；归还资格由 `src/domain/borrow-request-status.ts` 的 `isReturnableBorrowRequest` 判断。以上逻辑均在实现前先补单元测试并看红。
 
 ### AC-3.1 登记借出并计算应还日期 · 红
 
@@ -135,3 +135,150 @@ AssertionError: expected '申请编号：R001\n设备编号：D001\n学生编号
  Test Files  3 passed (3)
       Tests  15 passed (15)
 ```
+
+### AC-3.2 登记归还成功 · 红
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-return.test.ts (5 tests | 2 failed | 3 skipped) 60ms
+   ❯ AC-3.2 登记归还成功 (2)
+     × 未逾期已借出 申请归还后变为已归还，设备恢复可借 @ac AC-3.2 55ms
+     × 已逾期 申请归还后变为已归还，设备恢复可借 @ac AC-3.2 3ms
+
+ FAIL  tests/borrow-return.test.ts > AC-3.2 登记归还成功 > 未逾期已借出 申请归还后变为已归还，设备恢复可借 @ac AC-3.2
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/borrow-return.test.ts:150:33
+```
+<!-- ev AC-3.2 red 2026-12-31T09:18 -->
+
+### unit borrow-request-status.test.ts · 红
+
+```text
+ FAIL  tests/unit/borrow-request-status.test.ts > 归还资格判断 (7)
+TypeError: isReturnableBorrowRequest is not a function
+ ❯ tests/unit/borrow-request-status.test.ts:43:14
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 8 passed (15)
+   Start at  09:18:45
+```
+<!-- ev unit borrow-request-status.test.ts red 2026-12-31T09:18 -->
+
+### AC-3.2 登记归还成功 · 绿
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/borrow-request-status.test.ts (15 tests) 4ms
+ ✓ tests/borrow-return.test.ts (5 tests) 74ms
+
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+   Start at  09:19:01
+```
+<!-- ev AC-3.2 green 2026-12-31T09:19 -->
+
+### unit borrow-request-status.test.ts · 绿
+
+```text
+ ✓ tests/unit/borrow-request-status.test.ts (15 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+```
+
+### AC-3.2 变异验证 · 红
+
+- 改了什么：`src/use-cases/borrow-request.ts` 中归还状态更新临时从 `已归还` 改为 `已借出`。
+- 预期：未逾期和已逾期两条归还用例均在输出包含“已归还”处失败。
+
+```text
+ ❯ tests/borrow-return.test.ts > AC-3.2 登记归还成功 > 未逾期已借出 申请归还后变为已归还，设备恢复可借 @ac AC-3.2
+AssertionError: expected '申请编号：R001\n设备编号：D001\n学生编号：S001\n借期：7…' to contain '已归还'
+
+- Expected
++ Received
+
+- 已归还
++ 申请编号：R001
++ 设备编号：D001
++ 学生编号：S001
++ 借期：7 天
++ 状态：已借出
++ 借出日期：2026-12-30
++ 应还日期：2027-01-06
+
+ ❯ tests/borrow-return.test.ts:152:31
+
+ ❯ tests/borrow-return.test.ts > AC-3.2 登记归还成功 > 已逾期 申请归还后变为已归还，设备恢复可借 @ac AC-3.2
+AssertionError: expected '申请编号：R001\n设备编号：D001\n学生编号：S001\n借期：7…' to contain '已归还'
+
+- Expected
++ Received
+
+- 已归还
++ 申请编号：R001
++ 设备编号：D001
++ 学生编号：S001
++ 借期：7 天
++ 状态：已借出
++ 借出日期：2026-12-20
++ 应还日期：2026-12-27
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 skipped (5)
+   Start at  09:19:12
+```
+<!-- ev AC-3.2 mutation 2026-12-31T09:19 -->
+
+恢复变异后执行全量测试：
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/loan-days.test.ts (10 tests) 5ms
+ ✓ tests/unit/borrow-approval-conflict.test.ts (8 tests) 5ms
+ ✓ tests/unit/loan-date.test.ts (8 tests) 6ms
+ ✓ tests/unit/borrow-request-status.test.ts (15 tests) 5ms
+ ✓ tests/unit/reject-reason.test.ts (4 tests) 5ms
+ ✓ tests/unit/device-occupancy.test.ts (4 tests) 4ms
+ ✓ tests/borrow-return.test.ts (5 tests) 93ms
+ ✓ tests/borrow-request.test.ts (15 tests) 107ms
+ ✓ tests/borrow-approval.test.ts (7 tests) 100ms
+ ✓ tests/device-availability.test.ts (5 tests) 92ms
+
+ Test Files  10 passed (10)
+      Tests  81 passed (81)
+   Start at  09:19:26
+```
+
+### 收尾静态检查与覆盖检查
+
+```text
+$ pnpm check
+$ tsc --noEmit
+```
+
+```text
+$ pnpm lint
+$ tsc --noEmit --noUnusedLocals --noUnusedParameters
+```
+
+```text
+第 5 轮 · AC 覆盖检查
+AC        验收测试                                    结果
+──────────────────────────────────────────────────────────────────
+AC-3.1    tests/borrow-return.test.ts             ✓
+AC-3.2    tests/borrow-return.test.ts             ✓
+
+✓ 第 5 轮全过：2 条 AC 都有测试、红绿证据齐、本轮有变异记录
+```
+<!-- ev final checks 2026-12-31T09:20 -->

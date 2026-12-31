@@ -99,3 +99,72 @@ describe('AC-3.1 登记借出并计算应还日期', () => {
     });
   });
 });
+
+describe('AC-3.2 登记归还成功', () => {
+  let context: BorrowRequestTestContext;
+
+  beforeEach(async () => {
+    context = await createBorrowRequestTestContext();
+  });
+
+  afterEach(async () => {
+    await context.app.close();
+  });
+
+  const cases = [
+    {
+      label: '未逾期已借出',
+      borrowedAt: '2026-12-30',
+      dueDate: '2027-01-06',
+    },
+    {
+      label: '已逾期',
+      borrowedAt: '2026-12-20',
+      dueDate: '2026-12-27',
+    },
+  ] as const;
+
+  it.each(cases)(
+    '$label 申请归还后变为已归还，设备恢复可借 @ac AC-3.2',
+    async ({ borrowedAt, dueDate }) => {
+      const original = await context.seedRequest({
+        status: '已借出',
+        studentId: 'S001',
+        deviceCode: 'D001',
+        loanDays: 7,
+        borrowedAt,
+        dueDate,
+      });
+
+      const returned = await context.app.run([
+        'borrow',
+        'return',
+        '--as',
+        'admin',
+        '--user-id',
+        'M001',
+        '--request',
+        'R001',
+      ]);
+
+      expect(returned.exitCode).toBe(0);
+      expect(returned.stdout).toContain('R001');
+      expect(returned.stdout).toContain('已归还');
+
+      const requests = await context.listRequests();
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({
+        id: original.id,
+        status: '已归还',
+        borrowedAt,
+        dueDate,
+      });
+
+      const show = await context.app.run(['device', 'show', 'D001']);
+      expect(show.exitCode).toBe(0);
+      expect(show.stdout).toContain('available');
+      expect(show.stdout).toContain('可借/未占用');
+      expect(show.stdout).not.toContain('占用中');
+    },
+  );
+});

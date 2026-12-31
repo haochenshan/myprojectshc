@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveBorrowRequestStatus,
+  isReturnableBorrowRequest,
   isUnfinishedBorrowRequest,
 } from '../../src/domain/borrow-request-status';
 
@@ -23,6 +24,23 @@ describe('借用申请状态派生与未结束判断', () => {
       expect(isUnfinishedBorrowRequest(request, asOf)).toBe(
         expectedUnfinished,
       );
+    },
+  );
+});
+
+describe('归还资格判断', () => {
+  it.each([
+    ['已借出且未逾期', { status: '已借出', dueDate: '2027-01-06' }, true],
+    ['已借出但已逾期', { status: '已借出', dueDate: '2026-12-27' }, true],
+    ['待审', { status: '待审', dueDate: null }, false],
+    ['已通过待借出', { status: '已通过', dueDate: null }, false],
+    ['已归还', { status: '已归还', dueDate: '2027-01-06' }, false],
+    ['已驳回', { status: '已驳回', dueDate: null }, false],
+    ['已取消', { status: '已取消', dueDate: null }, false],
+  ] as const)(
+    '%s 时可归还=%s @ac AC-3.2',
+    (_label, request, expected) => {
+      expect(isReturnableBorrowRequest(request)).toBe(expected);
     },
   );
 });
