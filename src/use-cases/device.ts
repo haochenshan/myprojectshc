@@ -10,6 +10,8 @@ import {
 
 export type DeviceView = Device & {
   occupancy: ReturnType<typeof deriveDeviceOccupancy>;
+  dueDate: string | null;
+  borrowerId: string | null;
 };
 
 export type CreateDeviceInput = {
@@ -52,12 +54,18 @@ export async function getDevice(
 
   const requests = await borrowRequestRepository.find({
     where: { deviceId: assetCode },
-    select: { status: true, dueDate: true },
+    select: { status: true, dueDate: true, studentId: true },
   });
+  const occupyingRequest = requests.find(
+    (request) =>
+      request.status === '已通过' || request.status === '已借出',
+  );
 
   return {
     ...device,
     occupancy: deriveDeviceOccupancy(requests, asOf),
+    dueDate: occupyingRequest?.dueDate ?? null,
+    borrowerId: occupyingRequest?.studentId ?? null,
   };
 }
 

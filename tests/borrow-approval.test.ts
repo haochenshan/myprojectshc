@@ -48,7 +48,7 @@ describe('AC-2.1 管理员审核通过', () => {
       dueDate: null,
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.exitCode).toBe(0);
     expect(show.stdout).toContain('available');
     expect(show.stdout).toContain('占用中（待借出）');
@@ -115,7 +115,7 @@ describe('AC-2.2 管理员审核驳回', () => {
       dueDate: null,
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.exitCode).toBe(0);
     expect(show.stdout).toContain('可借/未占用');
     expect(show.stdout).not.toContain('占用中');
@@ -193,7 +193,7 @@ describe('AC-2.2 管理员审核驳回', () => {
       rejectReason: null,
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.stdout).toContain('可借/未占用');
   });
 });
@@ -279,7 +279,7 @@ describe('AC-2.3 审批时设备被占用', () => {
           dueDate: testCase.dueDate,
         });
 
-        const show = await context.app.run(['device', 'show', 'D001']);
+        const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
         expect(show.exitCode).toBe(0);
         expect(show.stdout).toContain('available');
         expect(show.stdout).toContain('占用中');

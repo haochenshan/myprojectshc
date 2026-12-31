@@ -39,7 +39,7 @@ describe('AC-6.1 标记设备不可用后不能提交新申请', () => {
       ]);
       expect(disable.exitCode).toBe(0);
 
-      const showAfterDisable = await context.app.run(['device', 'show', 'D004']);
+      const showAfterDisable = await context.app.run(['device', 'show', 'D004', '--as', 'student', '--user-id', 'S001']);
       expect(showAfterDisable.exitCode).toBe(0);
       expect(showAfterDisable.stdout).toContain('unavailable');
       expect((await context.getDevice('D004')).availability).toBe('unavailable');
@@ -66,7 +66,7 @@ describe('AC-6.1 标记设备不可用后不能提交新申请', () => {
       const requests = await context.listRequests();
       expect(requests).toHaveLength(0);
 
-      const showAfterSubmit = await context.app.run(['device', 'show', 'D004']);
+      const showAfterSubmit = await context.app.run(['device', 'show', 'D004', '--as', 'student', '--user-id', 'S001']);
       expect(showAfterSubmit.stdout).toContain('unavailable');
       expect((await context.getDevice('D004')).availability).toBe('unavailable');
     } finally {
@@ -144,7 +144,7 @@ describe('AC-6.2 有未结束申请时标记不可用被拒', () => {
         expect(disable.stderr).toContain('R001');
         expect(disable.stderr).toContain(testCase.derivedStatus);
 
-        const show = await context.app.run(['device', 'show', 'D005']);
+        const show = await context.app.run(['device', 'show', 'D005', '--as', 'student', '--user-id', 'S001']);
         expect(show.exitCode).toBe(0);
         expect(show.stdout).toContain('available');
         expect(show.stdout).toContain(testCase.occupancy);

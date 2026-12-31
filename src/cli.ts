@@ -4,6 +4,11 @@ import { createDataSource } from './infra/data-source';
 import { Device } from './entities/Device';
 import { BorrowRequest } from './entities/BorrowRequest';
 import { AppError } from './domain/errors';
+import {
+  assertCommandAllowed,
+  parseActorRole,
+} from './domain/role-authorization';
+import { projectDeviceViewForRole } from './domain/device-privacy';
 import { parseLoanDays } from './domain/loan-days';
 import { deriveBorrowRequestStatus } from './domain/borrow-request-status';
 import {
@@ -131,6 +136,11 @@ async function runCli(
 
   try {
     const command = parseCommand(argv);
+    const actorRole = parseActorRole(command.options.get('as'));
+    assertCommandAllowed(actorRole, {
+      group: command.group,
+      action: command.action,
+    });
 
     if (command.group === 'device' && command.action === 'add') {
       const assetCode = requireOption(command.options, 'asset-code');
@@ -154,13 +164,20 @@ async function runCli(
         assetCode,
         asOf,
       );
+      const visibleDevice = projectDeviceViewForRole(device, actorRole);
 
       stdoutLines.push(
         [
-          `设备编号：${device.assetCode}`,
-          `名称：${device.name}`,
-          `可用性：${device.availability}`,
-          `占用状态：${device.occupancy}`,
+          `设备编号：${visibleDevice.assetCode}`,
+          `名称：${visibleDevice.name}`,
+          `可用性：${visibleDevice.availability}`,
+          `占用状态：${visibleDevice.occupancy}`,
+          ...(visibleDevice.dueDate
+            ? [`预计归还日期：${visibleDevice.dueDate}`]
+            : []),
+          ...(visibleDevice.borrowerId
+            ? [`借用人编号：${visibleDevice.borrowerId}`]
+            : []),
         ].join('\n'),
       );
     } else if (

@@ -13,6 +13,11 @@ import { addLoanDays, parseLoanDate } from '../domain/loan-date';
 import { findOverdueBorrowRequests } from '../domain/overdue-requests';
 import { parseCancelReason } from '../domain/cancel-reason';
 import { isCancellableBorrowRequest } from '../domain/borrow-cancellation';
+import {
+  isApprovableBorrowRequest,
+  isLendableBorrowRequest,
+  isRejectableBorrowRequest,
+} from '../domain/borrow-transition';
 
 export type SubmitBorrowRequestInput = {
   studentId: string;
@@ -130,6 +135,15 @@ export async function approveBorrowRequest(
     throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
   }
 
+  if (!isApprovableBorrowRequest(request)) {
+    const currentStatus = deriveBorrowRequestStatus(request, input.asOf);
+    throw new AppError(
+      'INVALID_STATE',
+      `当前状态为 ${currentStatus}，只有待审申请可以审批`,
+      1,
+    );
+  }
+
   const deviceRequests = await borrowRequestRepository.find({
     where: { deviceId: request.deviceId },
     order: { id: 'ASC' },
@@ -185,6 +199,14 @@ export async function lendBorrowRequest(
 
   if (!request) {
     throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  if (!isLendableBorrowRequest(request)) {
+    throw new AppError(
+      'INVALID_STATE',
+      `当前状态为 ${request.status}，只有已通过申请可以登记借出`,
+      1,
+    );
   }
 
   request.status = '已借出';
@@ -254,6 +276,14 @@ export async function rejectBorrowRequest(
 
   if (!request) {
     throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  if (!isRejectableBorrowRequest(request)) {
+    throw new AppError(
+      'INVALID_STATE',
+      `当前状态为 ${request.status}，只有待审申请可以驳回`,
+      1,
+    );
   }
 
   request.status = '已驳回';

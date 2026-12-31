@@ -47,7 +47,7 @@ describe('AC-1.1 提交申请成功', () => {
     expect(submit.stdout).toContain('7 天');
     expect(submit.stdout).toContain('待审');
 
-    const show = await app.run(['device', 'show', 'D001']);
+    const show = await app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.exitCode).toBe(0);
     expect(show.stdout).toContain('available');
     expect(show.stdout).toContain('可借/未占用');

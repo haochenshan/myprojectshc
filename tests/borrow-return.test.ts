@@ -54,7 +54,7 @@ describe('AC-3.1 登记借出并计算应还日期', () => {
       dueDate: '2027-01-06',
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.exitCode).toBe(0);
     expect(show.stdout).toContain('available');
     expect(show.stdout).toContain('占用中（借出中）');
@@ -160,7 +160,7 @@ describe('AC-3.2 登记归还成功', () => {
         dueDate,
       });
 
-      const show = await context.app.run(['device', 'show', 'D001']);
+      const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
       expect(show.exitCode).toBe(0);
       expect(show.stdout).toContain('available');
       expect(show.stdout).toContain('可借/未占用');

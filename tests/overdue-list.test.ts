@@ -36,6 +36,10 @@ describe('AC-4.1 逾期按日期派生判定', () => {
     const dueDay = await context.app.run([
       'borrow',
       'list-overdue',
+      '--as',
+      'admin',
+      '--user-id',
+      'M001',
       '--as-of',
       '2026-12-30',
     ]);
@@ -47,6 +51,10 @@ describe('AC-4.1 逾期按日期派生判定', () => {
     const nextDay = await context.app.run([
       'borrow',
       'list-overdue',
+      '--as',
+      'admin',
+      '--user-id',
+      'M001',
       '--as-of',
       '2026-12-31',
     ]);
@@ -61,6 +69,10 @@ describe('AC-4.1 逾期按日期派生判定', () => {
     const invalidDate = await context.app.run([
       'borrow',
       'list-overdue',
+      '--as',
+      'admin',
+      '--user-id',
+      'M001',
       '--as-of',
       '2026-02-30',
     ]);

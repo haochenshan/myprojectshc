@@ -51,7 +51,7 @@ describe('AC-5.1 管理员取消已通过申请', () => {
       cancelledAt: expect.any(Date),
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.exitCode).toBe(0);
     expect(show.stdout).toContain('available');
     expect(show.stdout).toContain('可借/未占用');
@@ -98,7 +98,7 @@ describe('AC-5.1 管理员取消已通过申请', () => {
       cancelledBy: null,
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.stdout).toContain('占用中（待借出）');
   });
 
@@ -153,7 +153,7 @@ describe('AC-5.1 管理员取消已通过申请', () => {
       cancelledBy: null,
     });
 
-    const show = await context.app.run(['device', 'show', 'D001']);
+    const show = await context.app.run(['device', 'show', 'D001', '--as', 'student', '--user-id', 'S001']);
     expect(show.exitCode).toBe(0);
     expect(show.stdout).toContain('占用中');
     expect(show.stdout).not.toContain('可借/未占用');
