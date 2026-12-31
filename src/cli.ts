@@ -11,6 +11,7 @@ import {
   setDeviceAvailability,
 } from './use-cases/device';
 import {
+  approveBorrowRequest,
   listMyBorrowRequests,
   submitBorrowRequest,
 } from './use-cases/borrow-request';
@@ -162,6 +163,14 @@ async function runCli(
         repositories.borrowRequestRepository,
         repositories.deviceRepository,
         { studentId, deviceId, loanDays, asOf },
+      );
+
+      stdoutLines.push(formatBorrowRequest(request));
+    } else if (command.group === 'borrow' && command.action === 'approve') {
+      const requestId = requireOption(command.options, 'request');
+      const request = await approveBorrowRequest(
+        repositories.borrowRequestRepository,
+        { requestId },
       );
 
       stdoutLines.push(formatBorrowRequest(request));

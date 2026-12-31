@@ -80,3 +80,36 @@ export async function listMyBorrowRequests(
     order: { id: 'ASC' },
   });
 }
+
+export type ApproveBorrowRequestInput = {
+  requestId: string;
+};
+
+function parseRequestId(requestId: string): number {
+  const match = /^R(\d+)$/i.exec(requestId.trim());
+
+  if (!match) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      `申请编号格式错误：${requestId}`,
+      2,
+    );
+  }
+
+  return Number(match[1]);
+}
+
+export async function approveBorrowRequest(
+  borrowRequestRepository: Repository<BorrowRequest>,
+  input: ApproveBorrowRequestInput,
+): Promise<BorrowRequest> {
+  const id = parseRequestId(input.requestId);
+  const request = await borrowRequestRepository.findOneBy({ id });
+
+  if (!request) {
+    throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  request.status = '已通过';
+  return borrowRequestRepository.save(request);
+}

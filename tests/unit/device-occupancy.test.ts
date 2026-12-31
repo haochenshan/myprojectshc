@@ -6,4 +6,10 @@ describe('设备占用派生', () => {
     expect(deriveDeviceOccupancy([{ status: '待审' }])).toBe('可借/未占用');
     expect(deriveDeviceOccupancy([])).toBe('可借/未占用');
   });
+
+  it('已通过申请派生为待借出占用 @ac AC-2.1', () => {
+    expect(deriveDeviceOccupancy([{ status: '已通过' }])).toBe(
+      '占用中（待借出）',
+    );
+  });
 });
