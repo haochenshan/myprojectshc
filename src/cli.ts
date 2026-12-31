@@ -4,6 +4,7 @@ import { createDataSource } from './infra/data-source';
 import { Device } from './entities/Device';
 import { BorrowRequest } from './entities/BorrowRequest';
 import { AppError } from './domain/errors';
+import { parseLoanDays } from './domain/loan-days';
 import { createDevice, getDevice } from './use-cases/device';
 import {
   listMyBorrowRequests,
@@ -129,7 +130,7 @@ async function runCli(
     } else if (command.group === 'borrow' && command.action === 'submit') {
       const studentId = requireOption(command.options, 'user-id');
       const deviceId = requireOption(command.options, 'device');
-      const loanDays = Number(requireOption(command.options, 'days'));
+      const loanDays = parseLoanDays(command.options.get('days'));
       const asOf = command.options.get('as-of') ?? todayAsOf();
       const request = await submitBorrowRequest(
         repositories.borrowRequestRepository,

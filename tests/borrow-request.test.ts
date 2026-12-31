@@ -178,3 +178,110 @@ describe('AC-1.2 同学生同设备重复提交被拒', () => {
     },
   );
 });
+
+describe('AC-1.3 借期范围与格式校验', () => {
+  async function addDevice(app: CliApp, assetCode: string) {
+    const result = await app.run([
+      'device',
+      'add',
+      '--as',
+      'admin',
+      '--user-id',
+      'M001',
+      '--asset-code',
+      assetCode,
+      '--name',
+      `设备${assetCode}`,
+    ]);
+
+    expect(result.exitCode).toBe(0);
+  }
+
+  it.each([
+    { days: '15', exitCode: 1, errorCode: 'OUT_OF_RANGE', range: true },
+    { days: '0', exitCode: 1, errorCode: 'OUT_OF_RANGE', range: true },
+    { days: '-1', exitCode: 1, errorCode: 'OUT_OF_RANGE', range: true },
+    { days: '7.5', exitCode: 2, errorCode: 'VALIDATION_ERROR', range: false },
+    { days: 'abc', exitCode: 2, errorCode: 'VALIDATION_ERROR', range: false },
+    { days: undefined, exitCode: 2, errorCode: 'VALIDATION_ERROR', range: false },
+  ] as const)(
+    '借期 $days 被拒绝且不入库 @ac AC-1.3',
+    async (testCase) => {
+      const context = await createBorrowRequestTestContext();
+
+      try {
+        await addDevice(context.app, 'D002');
+
+        const args = [
+          'borrow',
+          'submit',
+          '--as',
+          'student',
+          '--user-id',
+          'S001',
+          '--device',
+          'D002',
+          '--as-of',
+          '2026-12-31',
+        ];
+
+        if (testCase.days !== undefined) {
+          args.push('--days', testCase.days);
+        }
+
+        const result = await context.app.run(args);
+        const requests = await context.listRequests();
+
+        expect(result.exitCode).toBe(testCase.exitCode);
+        expect(result.stderr.startsWith(`${testCase.errorCode}:`)).toBe(true);
+
+        if (testCase.range) {
+          expect(result.stderr).toContain('1–14');
+        }
+
+        expect(requests).toHaveLength(0);
+      } finally {
+        await context.app.close();
+      }
+    },
+  );
+
+  it('借期14天是合法上界，申请成功并入库 @ac AC-1.3', async () => {
+    const context = await createBorrowRequestTestContext();
+
+    try {
+      await addDevice(context.app, 'D003');
+
+      const result = await context.app.run([
+        'borrow',
+        'submit',
+        '--as',
+        'student',
+        '--user-id',
+        'S001',
+        '--device',
+        'D003',
+        '--days',
+        '14',
+        '--as-of',
+        '2026-12-31',
+      ]);
+      const requests = await context.listRequests();
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain('R001');
+      expect(result.stdout).toContain('D003');
+      expect(result.stdout).toContain('14 天');
+      expect(result.stdout).toContain('待审');
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toMatchObject({
+        deviceId: 'D003',
+        studentId: 'S001',
+        loanDays: 14,
+        status: '待审',
+      });
+    } finally {
+      await context.app.close();
+    }
+  });
+});

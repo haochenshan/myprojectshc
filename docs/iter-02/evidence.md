@@ -385,3 +385,170 @@ AssertionError: expected +0 to be 1 // Object.is equality
 <!-- ev AC-1.2 mutation 2026-12-31T08:19:47+08:00 -->
 
 - 已改回原集合；恢复后 `pnpm test`、`pnpm check`、`pnpm lint` 均通过。
+
+## AC-1.3 红/绿证据
+
+### AC-1.3 借期范围与格式校验 · 红
+
+命令：`pnpm exec vitest run tests/borrow-request.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (15 tests | 5 failed) 446ms
+   ✓ AC-1.1 提交申请成功 (1)
+   ✓ AC-1.2 同学生同设备重复提交被拒 (7)
+   ❯ AC-1.3 借期范围与格式校验 (7)
+     × 借期 15 被拒绝且不入库 @ac AC-1.3 7ms
+     × 借期 0 被拒绝且不入库 @ac AC-1.3 2ms
+     × 借期 -1 被拒绝且不入库 @ac AC-1.3 2ms
+     × 借期 7.5 被拒绝且不入库 @ac AC-1.3 2ms
+     × 借期 abc 被拒绝且不入库 @ac AC-1.3 3ms
+     ✓ 借期 undefined 被拒绝且不入库 @ac AC-1.3 1ms
+     ✓ 借期14天是合法上界，申请成功并入库 @ac AC-1.3 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 15 被拒绝且不入库 @ac AC-1.3
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 0 被拒绝且不入库 @ac AC-1.3
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 -1 被拒绝且不入库 @ac AC-1.3
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/borrow-request.test.ts:235:33
+    233|         const requests = await context.listRequests();
+    234|
+    235|         expect(result.exitCode).toBe(testCase.exitCode);
+       |                                 ^
+
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 7.5 被拒绝且不入库 @ac AC-1.3
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 abc 被拒绝且不入库 @ac AC-1.3
+QueryFailedError: SqliteError: no such column: NaN
+ ❯ BetterSqlite3QueryRunner.query node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/driver/better-sqlite3/BetterSqlite3QueryRunner.ts:184:19
+ ❯ InsertQueryBuilder.execute node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/query-builder/InsertQueryBuilder.ts:166:33
+ ❯ EntityPersistExecutor.execute node_modules/.pnpm/typeorm@1.1.4_better-sqlite3@13.2.0/src/persistence/EntityPersistExecutor.ts:190:21
+ ❯ runCli src/cli.ts:134:23
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 10 passed (15)
+   Start at  08:22:34
+   Duration  12.70s (import 92%, tests 4%, transform 4%)
+```
+<!-- ev AC-1.3 red 2026-12-31T08:22:34+08:00 -->
+
+### unit loan-days.test.ts · 红
+
+命令：`pnpm exec vitest run tests/unit/loan-days.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/unit/loan-days.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/loan-days.test.ts [ tests/unit/loan-days.test.ts ]
+Error: Cannot find module '../../src/domain/loan-days' imported from C:/Users/TR/Desktop/myprojectshc/tests/unit/loan-days.test.ts
+ ❯ tests/unit/loan-days.test.ts:2:1
+      1| import { describe, expect, it } from 'vitest';
+      2| import { parseLoanDays } from '../../src/domain/loan-days';
+       | ^
+      3| import { AppError } from '../../src/domain/errors';
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  08:23:03
+   Duration  330ms (worker 98%, environment 2%)
+```
+<!-- ev unit loan-days.test.ts red 2026-12-31T08:23:03+08:00 -->
+
+### unit loan-days.test.ts · 绿
+
+命令：`pnpm test`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/loan-days.test.ts (10 tests) 5ms
+ ✓ tests/unit/borrow-request-status.test.ts (8 tests) 3ms
+ ✓ tests/unit/device-occupancy.test.ts (1 test) 2ms
+ ✓ tests/borrow-request.test.ts (15 tests) 89ms
+
+ Test Files  4 passed (4)
+      Tests  34 passed (34)
+   Start at  08:23:29
+   Duration  1.57s (import 86%, tests 7%, transform 4%, worker 3%)
+```
+<!-- ev unit loan-days.test.ts green 2026-12-31T08:23:29+08:00 -->
+
+### AC-1.3 借期范围与格式校验 · 绿
+
+命令：`pnpm test`
+
+```text
+ Test Files  4 passed (4)
+      Tests  34 passed (34)
+```
+<!-- ev AC-1.3 green 2026-12-31T08:23:29+08:00 -->
+
+## AC-1.3 变异证据
+
+### 变异 · AC-1.3 借期上限被改成 15 天
+
+- 改了什么：`src/domain/loan-days.ts` 的 `MAX_LOAN_DAYS` 临时从 `14` 改成 `15`。
+- 预期：15 天请求被错误放行；范围提示也会变成 `1–15`，导致 AC-1.3 失败。
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (15 tests | 3 failed) 95ms
+   ❯ AC-1.3 借期范围与格式校验 (7)
+     × 借期 15 被拒绝且不入库 @ac AC-1.3 7ms
+     × 借期 0 被拒绝且不入库 @ac AC-1.3 3ms
+     × 借期 -1 被拒绝且不入库 @ac AC-1.3 2ms
+     ✓ 借期 7.5 被拒绝且不入库 @ac AC-1.3 1ms
+     ✓ 借期 abc 被拒绝且不入库 @ac AC-1.3 1ms
+     ✓ 借期 undefined 被拒绝且不入库 @ac AC-1.3 1ms
+     ✓ 借期14天是合法上界，申请成功并入库 @ac AC-1.3 2ms
+
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 15 被拒绝且不入库 @ac AC-1.3
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 0 被拒绝且不入库 @ac AC-1.3
+ FAIL  tests/borrow-request.test.ts > AC-1.3 借期范围与格式校验 > 借期 -1 被拒绝且不入库 @ac AC-1.3
+AssertionError: expected 'OUT_OF_RANGE: 借期超出允许范围：必须为 1–15 天\n' to contain '1–14'
+
+- Expected
++ Received
+
+- 1–14
++ OUT_OF_RANGE: 借期超出允许范围：必须为 1–15 天
++
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 12 passed (15)
+   Start at  08:23:21
+   Duration  1.53s (import 86%, tests 7%, transform 6%, worker 1%)
+```
+<!-- ev AC-1.3 mutation 2026-12-31T08:23:21+08:00 -->
+
+- 已改回 `MAX_LOAN_DAYS = 14`；恢复后 `pnpm test`、`pnpm check`、`pnpm lint` 均通过。
