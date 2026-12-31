@@ -18,6 +18,7 @@ export type BorrowRequestTestContext = {
   dataSource: DataSource;
   seedRequest(input: SeedRequestInput): Promise<BorrowRequest>;
   listRequests(studentId?: string): Promise<BorrowRequest[]>;
+  getDevice(assetCode: string): Promise<Device>;
 };
 
 export async function createBorrowRequestTestContext(): Promise<BorrowRequestTestContext> {
@@ -57,6 +58,9 @@ export async function createBorrowRequestTestContext(): Promise<BorrowRequestTes
         where: studentId ? { studentId } : {},
         order: { id: 'ASC' },
       });
+    },
+    async getDevice(assetCode) {
+      return deviceRepository.findOneByOrFail({ assetCode });
     },
   };
 }

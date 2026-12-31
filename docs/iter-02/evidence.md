@@ -552,3 +552,147 @@ AssertionError: expected 'OUT_OF_RANGE: 借期超出允许范围：必须为 1�
 <!-- ev AC-1.3 mutation 2026-12-31T08:23:21+08:00 -->
 
 - 已改回 `MAX_LOAN_DAYS = 14`；恢复后 `pnpm test`、`pnpm check`、`pnpm lint` 均通过。
+
+## AC-6.1 / AC-6.2 红/绿证据
+
+### AC-6.1、AC-6.2 设备可用性测试 · 红
+
+命令：`pnpm exec vitest run tests/device-availability.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/device-availability.test.ts (5 tests | 5 failed) 69ms
+   ❯ AC-6.1 标记设备不可用后不能提交新申请 (1)
+     × 管理员停用D004后，学生提交被拒且不入库 @ac AC-6.1 54ms
+   ❯ AC-6.2 有未结束申请时标记不可用被拒 (4)
+     × 待审 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 4ms
+     × 已通过 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 3ms
+     × 已借出 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 3ms
+     × 已逾期 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 3ms
+
+ FAIL  tests/device-availability.test.ts > AC-6.1 ...
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/device-availability.test.ts:40:32
+
+ FAIL  tests/device-availability.test.ts > AC-6.2 ...
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ tests/device-availability.test.ts:142:34
+
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  08:24:42
+   Duration  1.54s (import 85%, transform 9%, tests 5%, worker 1%)
+```
+<!-- ev AC-6.1 red 2026-12-31T08:24:42+08:00 -->
+<!-- ev AC-6.2 red 2026-12-31T08:24:42+08:00 -->
+
+### AC-6.1、AC-6.2 设备可用性测试 · 绿
+
+命令：`pnpm exec vitest run tests/device-availability.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/device-availability.test.ts (5 tests) 74ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  08:25:11
+   Duration  1.61s (import 80%, transform 14%, tests 5%, worker 1%)
+```
+<!-- ev AC-6.1 green 2026-12-31T08:25:11+08:00 -->
+<!-- ev AC-6.2 green 2026-12-31T08:25:11+08:00 -->
+
+本轮设备停用/启用属于仓储编排与状态更新；停用冲突判断复用已由 `borrow-request-status.test.ts` 覆盖的 `isUnfinishedBorrowRequest`，没有新增独立纯业务分支，因此不另写单元测试。
+
+## AC-6.1 / AC-6.2 变异证据
+
+### 变异 · AC-6.1 停用设备仍可提交
+
+- 改了什么：`src/use-cases/borrow-request.ts` 临时把设备不可用判断从 `device.availability !== 'available'` 改成永远不成立的 `device.availability === 'never'`。
+- 预期：D004 停用后学生提交会被错误放行，AC-6.1 变红。
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/device-availability.test.ts (5 tests | 1 failed) 75ms
+   ❯ AC-6.1 标记设备不可用后不能提交新申请 (1)
+     × 管理员停用D004后，学生提交被拒且不入库 @ac AC-6.1 59ms
+   ✓ AC-6.2 有未结束申请时标记不可用被拒 (4)
+
+ FAIL  tests/device-availability.test.ts > AC-6.1 ...
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/device-availability.test.ts:62:31
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed (5)
+   Start at  08:25:24
+   Duration  1.50s (import 87%, transform 6%, tests 6%, worker 1%)
+```
+<!-- ev AC-6.1 mutation 2026-12-31T08:25:24+08:00 -->
+
+### 变异 · AC-6.2 停用冲突只检查已通过/已借出
+
+- 改了什么：`src/domain/borrow-request-status.ts` 的 `UNFINISHED_STATUSES` 临时缩成 `['已通过', '已借出']`，遗漏“待审”和“已逾期”。
+- 预期：待审、已逾期两类停用请求被错误放行，对应参数化用例变红。
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/device-availability.test.ts (5 tests | 2 failed) 78ms
+   ✓ AC-6.1 标记设备不可用后不能提交新申请 (1)
+   ❯ AC-6.2 有未结束申请时标记不可用被拒 (4)
+     × 待审 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 8ms
+     ✓ 已通过 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 4ms
+     ✓ 已借出 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 4ms
+     × 已逾期 申请存在时停用D005被拒，设备和申请数据不变 @ac AC-6.2 3ms
+
+ FAIL  tests/device-availability.test.ts > AC-6.2 ... > 待审 ...
+ FAIL  tests/device-availability.test.ts > AC-6.2 ... > 已逾期 ...
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/device-availability.test.ts:142:34
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed (5)
+   Start at  08:25:33
+   Duration  1.50s (import 88%, tests 6%, transform 5%, worker 1%)
+```
+<!-- ev AC-6.2 mutation 2026-12-31T08:25:33+08:00 -->
+
+- 两处变异均已改回；恢复后 `pnpm test`、`pnpm check`、`pnpm lint` 全部通过：
+
+```text
+ Test Files  5 passed (5)
+      Tests  39 passed (39)
+   Start at  08:25:41
+   Duration  1.97s (import 89%, tests 5%, transform 4%, worker 2%)
+```

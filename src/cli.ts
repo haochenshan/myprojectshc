@@ -5,7 +5,11 @@ import { Device } from './entities/Device';
 import { BorrowRequest } from './entities/BorrowRequest';
 import { AppError } from './domain/errors';
 import { parseLoanDays } from './domain/loan-days';
-import { createDevice, getDevice } from './use-cases/device';
+import {
+  createDevice,
+  getDevice,
+  setDeviceAvailability,
+} from './use-cases/device';
 import {
   listMyBorrowRequests,
   submitBorrowRequest,
@@ -126,6 +130,28 @@ async function runCli(
           `可用性：${device.availability}`,
           `占用状态：${device.occupancy}`,
         ].join('\n'),
+      );
+    } else if (
+      command.group === 'device' &&
+      command.action === 'set-availability'
+    ) {
+      const assetCode =
+        command.positional[0] ??
+        requireOption(command.options, 'asset-code');
+      const availability = requireOption(command.options, 'availability');
+      const asOf = command.options.get('as-of') ?? todayAsOf();
+      const device = await setDeviceAvailability(
+        repositories.deviceRepository,
+        repositories.borrowRequestRepository,
+        {
+          assetCode,
+          availability: availability as 'available' | 'unavailable',
+          asOf,
+        },
+      );
+
+      stdoutLines.push(
+        `设备可用性已更新：${device.assetCode} -> ${device.availability}`,
       );
     } else if (command.group === 'borrow' && command.action === 'submit') {
       const studentId = requireOption(command.options, 'user-id');

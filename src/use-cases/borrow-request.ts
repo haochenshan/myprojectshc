@@ -27,6 +27,13 @@ export async function submitBorrowRequest(
     throw new AppError('NOT_FOUND', `设备 ${input.deviceId} 不存在`);
   }
 
+  if (device.availability !== 'available') {
+    throw new AppError(
+      'CONFLICT',
+      `设备不可借/已停用：${device.assetCode}`,
+    );
+  }
+
   const existingRequests = await borrowRequestRepository.find({
     where: {
       studentId: input.studentId,
