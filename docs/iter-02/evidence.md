@@ -16,7 +16,8 @@
 
 - 验收测试不得直接 `import src/infra/**`。
 - 本轮已实现的状态可通过 `createDevice`、`submitBorrowRequest` 等真实业务入口准备。
-- “已通过 / 已借出 / 已逾期”等后续轮次状态当前还没有对应业务入口；明天先确认测试夹具方案，可把直接造数放在 `tests/support/` 或 `tests/unit/`，不能让验收测试直接依赖 `src/infra`。
+- “已通过 / 已借出 / 已逾期”等后续轮次状态当前还没有对应业务入口；2026-12-31 学生确认采用 `tests/support/` 测试夹具：夹具可访问 `src/infra` 与实体来准备 Given，验收测试只调用夹具的造数/读取辅助和 CLI 入口，不直接 import `src/infra`，也不提前实现后续轮次的审核/借出业务。
+- 逾期口径：`due_date < --as-of` 才派生“已逾期”；到期日当天仍为“已借出”。“已借出/已逾期”都属于未结束申请，会阻止同一学生对同一设备重复提交。
 
 ## 红证据
 
@@ -213,6 +214,174 @@ AssertionError: expected '设备编号：D001\n名称：示波器\n可用性：a
    Duration  1.45s (import 91%, tests 5%, transform 3%, worker 2%)
 ```
 
-## 变异证据
+## AC-1.2 红/绿证据
 
-尚未开始。
+### unit borrow-request-status.test.ts · 红
+
+命令：`pnpm exec vitest run tests/unit/borrow-request-status.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/unit/borrow-request-status.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/borrow-request-status.test.ts [ tests/unit/borrow-request-status.test.ts ]
+Error: Cannot find module '../../src/domain/borrow-request-status' imported from C:/Users/TR/Desktop/myprojectshc/tests/unit/borrow-request-status.test.ts
+ ❯ tests/unit/borrow-request-status.test.ts:2:1
+      1| import { describe, expect, it } from 'vitest';
+      2| import {
+       | ^
+      3|   deriveBorrowRequestStatus,
+      4|   isUnfinishedBorrowRequest,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  08:18:39
+   Duration  314ms (worker 98%, environment 2%)
+```
+<!-- ev unit borrow-request-status.test.ts red 2026-12-31T08:18:39+08:00 -->
+
+### unit borrow-request-status.test.ts · 绿
+
+命令：`pnpm exec vitest run tests/unit/borrow-request-status.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/borrow-request-status.test.ts (8 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  08:19:09
+   Duration  339ms (transform 57%, import 28%, worker 10%, tests 4%)
+```
+<!-- ev unit borrow-request-status.test.ts green 2026-12-31T08:19:09+08:00 -->
+
+### AC-1.2 同学生同设备重复提交被拒 · 红
+
+命令：`pnpm exec vitest run tests/borrow-request.test.ts`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (8 tests | 4 failed) 79ms
+   ✓ AC-1.1 提交申请成功 (1)
+     ✓ 学生提交7天申请后生成待审记录，且设备仍可借 @ac AC-1.1 54ms
+   ❯ AC-1.2 同学生同设备重复提交被拒 (7)
+     × 待审 状态下重复提交的结果符合规则 @ac AC-1.2 8ms
+     × 已通过 状态下重复提交的结果符合规则 @ac AC-1.2 3ms
+     × 已借出 状态下重复提交的结果符合规则 @ac AC-1.2 4ms
+     × 已逾期（已借出且应还日早于查询日） 状态下重复提交的结果符合规则 @ac AC-1.2 3ms
+     ✓ 已驳回 状态下重复提交的结果符合规则 @ac AC-1.2 3ms
+     ✓ 已取消 状态下重复提交的结果符合规则 @ac AC-1.2 2ms
+     ✓ 已归还 状态下重复提交的结果符合规则 @ac AC-1.2 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 待审 状态下重复提交的结果符合规则 @ac AC-1.2
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 已通过 状态下重复提交的结果符合规则 @ac AC-1.2
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 已借出 状态下重复提交的结果符合规则 @ac AC-1.2
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 已逾期（已借出且应还日早于查询日） 状态下重复提交的结果符合规则 @ac AC-1.2
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/borrow-request.test.ts:156:35
+    154|
+    155|         if (testCase.blocking) {
+    156|           expect(result.exitCode).toBe(1);
+       |                                   ^
+    157|           expect(result.stderr.startsWith('CONFLICT:')).toBe(true);
+    158|           expect(result.stderr).toContain('重复申请');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 4 passed (8)
+   Start at  08:19:13
+   Duration  1.55s (import 81%, transform 12%, tests 6%, worker 1%)
+```
+<!-- ev AC-1.2 red 2026-12-31T08:19:13+08:00 -->
+
+### AC-1.2 同学生同设备重复提交被拒 · 绿
+
+命令：`pnpm test`
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/borrow-request-status.test.ts (8 tests) 4ms
+ ✓ tests/unit/device-occupancy.test.ts (1 test) 3ms
+ ✓ tests/borrow-request.test.ts (8 tests) 74ms
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  08:19:55
+   Duration  1.51s (import 87%, tests 6%, transform 4%, worker 3%)
+```
+<!-- ev AC-1.2 green 2026-12-31T08:19:55+08:00 -->
+
+## AC-1.2 变异证据
+
+### 变异 · AC-1.2 查重只认“待审”
+
+- 改了什么：`src/domain/borrow-request-status.ts` 的 `UNFINISHED_STATUSES` 临时从“待审、已通过、已借出、已逾期”缩成只包含“待审”。
+- 预期：已通过、已借出、已逾期三类未结束申请会被错误放行，对应参数化用例变红；待审和三个结束状态保持原结果。
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-request.test.ts (8 tests | 3 failed) 81ms
+   ✓ AC-1.1 提交申请成功 (1)
+     ✓ 学生提交7天申请后生成待审记录，且设备仍可借 @ac AC-1.1 55ms
+   ❯ AC-1.2 同学生同设备重复提交被拒 (7)
+     ✓ 待审 状态下重复提交的结果符合规则 @ac AC-1.2 4ms
+     × 已通过 状态下重复提交的结果符合规则 @ac AC-1.2 7ms
+     × 已借出 状态下重复提交的结果符合规则 @ac AC-1.2 4ms
+     × 已逾期（已借出且应还日早于查询日） 状态下重复提交的结果符合规则 @ac AC-1.2 3ms
+     ✓ 已驳回 状态下重复提交的结果符合规则 @ac AC-1.2 3ms
+     ✓ 已取消 状态下重复提交的结果符合规则 @ac AC-1.2 2ms
+     ✓ 已归还 状态下重复提交的结果符合规则 @ac AC-1.2 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 已通过 状态下重复提交的结果符合规则 @ac AC-1.2
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 已借出 状态下重复提交的结果符合规则 @ac AC-1.2
+ FAIL  tests/borrow-request.test.ts > AC-1.2 同学生同设备重复提交被拒 > 已逾期（已借出且应还日早于查询日） 状态下重复提交的结果符合规则 @ac AC-1.2
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/borrow-request.test.ts:156:35
+    154|
+    155|         if (testCase.blocking) {
+    156|           expect(result.exitCode).toBe(1);
+       |                                   ^
+    157|           expect(result.stderr.startsWith('CONFLICT:')).toBe(true);
+    158|           expect(result.stderr).toContain('重复申请');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
+   Start at  08:19:47
+   Duration  1.52s (import 87%, tests 6%, transform 6%, worker 1%)
+```
+<!-- ev AC-1.2 mutation 2026-12-31T08:19:47+08:00 -->
+
+- 已改回原集合；恢复后 `pnpm test`、`pnpm check`、`pnpm lint` 均通过。

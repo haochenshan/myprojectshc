@@ -2,11 +2,16 @@ import type { Repository } from 'typeorm';
 import { BorrowRequest } from '../entities/BorrowRequest';
 import { Device } from '../entities/Device';
 import { AppError } from '../domain/errors';
+import {
+  deriveBorrowRequestStatus,
+  isUnfinishedBorrowRequest,
+} from '../domain/borrow-request-status';
 
 export type SubmitBorrowRequestInput = {
   studentId: string;
   deviceId: string;
   loanDays: number;
+  asOf: string;
 };
 
 export async function submitBorrowRequest(
@@ -20,6 +25,31 @@ export async function submitBorrowRequest(
 
   if (!device) {
     throw new AppError('NOT_FOUND', `设备 ${input.deviceId} 不存在`);
+  }
+
+  const existingRequests = await borrowRequestRepository.find({
+    where: {
+      studentId: input.studentId,
+      deviceId: input.deviceId,
+    },
+    order: { id: 'ASC' },
+  });
+
+  const unfinishedRequest = existingRequests.find((request) =>
+    isUnfinishedBorrowRequest(request, input.asOf),
+  );
+
+  if (unfinishedRequest) {
+    const requestNumber = `R${String(unfinishedRequest.id).padStart(3, '0')}`;
+    const currentStatus = deriveBorrowRequestStatus(
+      unfinishedRequest,
+      input.asOf,
+    );
+
+    throw new AppError(
+      'CONFLICT',
+      `重复申请：该设备已有未结束申请 ${requestNumber}（当前状态：${currentStatus}）`,
+    );
   }
 
   const request = borrowRequestRepository.create({

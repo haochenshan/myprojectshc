@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import type { Repository } from 'typeorm';
+import type { DataSource, Repository } from 'typeorm';
 import { createDataSource } from './infra/data-source';
 import { Device } from './entities/Device';
 import { BorrowRequest } from './entities/BorrowRequest';
@@ -69,6 +69,15 @@ function requireOption(options: Map<string, string>, key: string): string {
   return value;
 }
 
+function todayAsOf(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
 function formatBorrowRequest(request: BorrowRequest): string {
   return [
     `申请编号：R${String(request.id).padStart(3, '0')}`,
@@ -121,10 +130,11 @@ async function runCli(
       const studentId = requireOption(command.options, 'user-id');
       const deviceId = requireOption(command.options, 'device');
       const loanDays = Number(requireOption(command.options, 'days'));
+      const asOf = command.options.get('as-of') ?? todayAsOf();
       const request = await submitBorrowRequest(
         repositories.borrowRequestRepository,
         repositories.deviceRepository,
-        { studentId, deviceId, loanDays },
+        { studentId, deviceId, loanDays, asOf },
       );
 
       stdoutLines.push(formatBorrowRequest(request));
@@ -170,10 +180,14 @@ async function runCli(
 }
 
 export async function createCliApp(
-  options: { database?: string } = {},
+  options: { database?: string; dataSource?: DataSource } = {},
 ): Promise<CliApp> {
-  const dataSource = createDataSource(options.database ?? ':memory:');
-  await dataSource.initialize();
+  const dataSource =
+    options.dataSource ?? createDataSource(options.database ?? ':memory:');
+
+  if (!dataSource.isInitialized) {
+    await dataSource.initialize();
+  }
 
   const deviceRepository = dataSource.getRepository(Device);
   const borrowRequestRepository = dataSource.getRepository(BorrowRequest);
