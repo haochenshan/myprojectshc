@@ -7,6 +7,7 @@ import {
   isUnfinishedBorrowRequest,
 } from '../domain/borrow-request-status';
 import { parseRejectReason } from '../domain/reject-reason';
+import { findApprovalConflict } from '../domain/borrow-approval';
 
 export type SubmitBorrowRequestInput = {
   studentId: string;
@@ -84,6 +85,7 @@ export async function listMyBorrowRequests(
 
 export type ApproveBorrowRequestInput = {
   requestId: string;
+  asOf: string;
 };
 
 function parseRequestId(requestId: string): number {
@@ -109,6 +111,26 @@ export async function approveBorrowRequest(
 
   if (!request) {
     throw new AppError('NOT_FOUND', `申请 ${input.requestId} 不存在`);
+  }
+
+  const deviceRequests = await borrowRequestRepository.find({
+    where: { deviceId: request.deviceId },
+    order: { id: 'ASC' },
+  });
+  const conflict = findApprovalConflict(
+    deviceRequests,
+    input.asOf,
+    request.id,
+  );
+
+  if (conflict) {
+    const conflictNumber = `R${String(conflict.request.id).padStart(3, '0')}`;
+    const requestNumber = `R${String(request.id).padStart(3, '0')}`;
+
+    throw new AppError(
+      'CONFLICT',
+      `审批冲突：设备 ${request.deviceId} 已被申请 ${conflictNumber}（当前状态：${conflict.status}）占用，申请 ${requestNumber} 保持待审`,
+    );
   }
 
   request.status = '已通过';

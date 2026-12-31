@@ -172,9 +172,10 @@ async function runCli(
       stdoutLines.push(formatBorrowRequest(request));
     } else if (command.group === 'borrow' && command.action === 'approve') {
       const requestId = requireOption(command.options, 'request');
+      const asOf = command.options.get('as-of') ?? todayAsOf();
       const request = await approveBorrowRequest(
         repositories.borrowRequestRepository,
-        { requestId },
+        { requestId, asOf },
       );
 
       stdoutLines.push(formatBorrowRequest(request));

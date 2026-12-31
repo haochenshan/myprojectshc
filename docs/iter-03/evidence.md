@@ -242,3 +242,113 @@ AssertionError: expected '申请编号：R001\n设备编号：D001\n学生编号
       Tests  8 passed (8)
    Start at  08:56:46
 ```
+
+### AC-2.3 审批时设备被占用 · 红
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ❯ tests/borrow-approval.test.ts (7 tests | 3 failed | 4 skipped) 69ms
+   ❯ AC-2.3 审批时设备被占用 (3)
+     × 已通过 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3 59ms
+     × 已借出 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3 5ms
+     × 已逾期 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3 4ms
+
+ FAIL  tests/borrow-approval.test.ts > AC-2.3 审批时设备被占用 > 已通过 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/borrow-approval.test.ts:259:34
+    257|         ]);
+    258|
+    259|         expect(approve.exitCode).toBe(1);
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 4 skipped (7)
+   Start at  08:57:34
+```
+<!-- ev AC-2.3 red 2026-12-31T08:57 -->
+
+### unit borrow-approval-conflict.test.ts · 红
+
+```text
+ FAIL  tests/unit/borrow-approval-conflict.test.ts [ tests/unit/borrow-approval-conflict.test.ts ]
+Error: Cannot find module '../../src/domain/borrow-approval' imported from C:/Users/TR/Desktop/myprojectshc/tests/unit/borrow-approval-conflict.test.ts
+ ❯ tests/unit/borrow-approval-conflict.test.ts:2:1
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  08:57:51
+```
+<!-- ev unit borrow-approval-conflict.test.ts red 2026-12-31T08:57 -->
+
+### AC-2.3 审批时设备被占用 · 绿
+
+```text
+ RUN  v5.1.2 C:/Users/TR/Desktop/myprojectshc
+
+ ✓ tests/unit/borrow-approval-conflict.test.ts (8 tests) 4ms
+ ✓ tests/borrow-approval.test.ts (7 tests) 82ms
+
+ Test Files  2 passed (2)
+      Tests  15 passed (15)
+   Start at  08:58:08
+   Duration  1.59s
+```
+<!-- ev AC-2.3 green 2026-12-31T08:58 -->
+
+### unit borrow-approval-conflict.test.ts · 绿
+
+```text
+ ✓ tests/unit/borrow-approval-conflict.test.ts (8 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  08:58:08
+```
+<!-- ev unit borrow-approval-conflict.test.ts green 2026-12-31T08:58 -->
+
+### AC-2.3 变异验证 · 红
+
+- 改了什么：`src/domain/borrow-approval.ts` 的占用状态集合临时从 `已通过 / 已借出 / 已逾期` 缩小为只保留 `已通过`。
+- 预期：“已借出”和“已逾期”两个参数化用例因审批被错误放行而变红，“已通过”用例仍通过。
+
+```text
+ ❯ AC-2.3 审批时设备被占用 (3)
+   ✓ 已通过 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3 59ms
+   × 已借出 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3 10ms
+   × 已逾期 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3 5ms
+
+ FAIL  tests/borrow-approval.test.ts > AC-2.3 审批时设备被占用 > 已借出 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/borrow-approval.test.ts:259:34
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 4 skipped (7)
+   Start at  08:58:19
+```
+<!-- ev AC-2.3 mutation 2026-12-31T08:58 -->
+
+恢复完整状态集合后，全量检查结果：
+
+```text
+ Test Files  8 passed (8)
+      Tests  59 passed (59)
+
+$ tsc --noEmit
+$ tsc --noEmit --noUnusedLocals --noUnusedParameters
+
+✓ 第 3 轮全过：3 条 AC 都有测试、红绿证据齐、本轮有变异记录
+```

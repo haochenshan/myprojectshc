@@ -197,3 +197,96 @@ describe('AC-2.2 管理员审核驳回', () => {
     expect(show.stdout).toContain('可借/未占用');
   });
 });
+
+describe('AC-2.3 审批时设备被占用', () => {
+  const cases = [
+    {
+      label: '已通过',
+      storedStatus: '已通过',
+      borrowedAt: null,
+      dueDate: null,
+      derivedStatus: '已通过',
+    },
+    {
+      label: '已借出',
+      storedStatus: '已借出',
+      borrowedAt: '2026-12-30',
+      dueDate: '2027-01-06',
+      derivedStatus: '已借出',
+    },
+    {
+      label: '已逾期',
+      storedStatus: '已借出',
+      borrowedAt: '2026-12-20',
+      dueDate: '2026-12-27',
+      derivedStatus: '已逾期',
+    },
+  ] as const;
+
+  it.each(cases)(
+    '$label 申请占用设备时审批失败，R001保持待审且数据不变 @ac AC-2.3',
+    async (testCase) => {
+      const context = await createBorrowRequestTestContext();
+
+      try {
+        const pending = await context.seedRequest({
+          status: '待审',
+          studentId: 'S001',
+          deviceCode: 'D001',
+        });
+        const occupied = await context.seedRequest({
+          status: testCase.storedStatus,
+          studentId: 'S002',
+          deviceCode: 'D001',
+          borrowedAt: testCase.borrowedAt,
+          dueDate: testCase.dueDate,
+        });
+        const before = await context.listRequests();
+
+        const approve = await context.app.run([
+          'borrow',
+          'approve',
+          '--as',
+          'admin',
+          '--user-id',
+          'M001',
+          '--request',
+          'R001',
+          '--as-of',
+          '2026-12-31',
+        ]);
+
+        expect(approve.exitCode).toBe(1);
+        expect(approve.stderr.startsWith('CONFLICT:')).toBe(true);
+        expect(approve.stderr).toContain('R002');
+        expect(approve.stderr).toContain(testCase.derivedStatus);
+        expect(approve.stdout).toBe('');
+
+        const after = await context.listRequests();
+        expect(after).toHaveLength(2);
+        expect(after).toEqual(before);
+        expect(after[0]).toMatchObject({
+          id: pending.id,
+          status: '待审',
+          rejectReason: null,
+          borrowedAt: null,
+          dueDate: null,
+        });
+        expect(after[1]).toMatchObject({
+          id: occupied.id,
+          status: testCase.storedStatus,
+          borrowedAt: testCase.borrowedAt,
+          dueDate: testCase.dueDate,
+        });
+
+        const show = await context.app.run(['device', 'show', 'D001']);
+        expect(show.exitCode).toBe(0);
+        expect(show.stdout).toContain('available');
+        expect(show.stdout).toContain('占用中');
+        expect(show.stdout).not.toContain('可借/未占用');
+      } finally {
+        await context.app.close();
+      }
+    },
+  );
+});
